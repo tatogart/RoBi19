@@ -270,6 +270,7 @@ export function installSocial(api, ctx) {
       if (hasFiles) {
         fs.mkdirSync(mediaDir, { recursive: true });
         fs.writeFileSync(mediaPath(a), Buffer.from(media.slice(media.indexOf(',') + 1), 'base64'));
+        db.markFile?.(mediaPath(a));
       } else memMedia.set(a.id, media);
       a.media = true;
     }
@@ -330,6 +331,7 @@ export function installSocial(api, ctx) {
       if (hasFiles) {
         fs.mkdirSync(mediaDir, { recursive: true });
         fs.writeFileSync(chatPath(a, m), Buffer.from(media.slice(media.indexOf(',') + 1), 'base64'));
+        db.markFile?.(chatPath(a, m));
       } else memMedia.set(`${a.id}-c${m.n}`, media);
     }
     a.chat.push(m);

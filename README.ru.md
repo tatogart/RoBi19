@@ -268,19 +268,9 @@ docker run -p 3000:3000 -v robis-data:/data robis
 
 ### Вариант 2: бесплатный сервер на Render
 
-Бесплатно, но засыпает без игроков и стирает диск при перезапуске (сервер хранит зашифрованную копию данных на GitHub, чтобы это пережить).
+Перед обновлением сохраните полную копию данных и выполните [инструкцию миграции в Supabase](docs/supabase.md). В Render задайте секреты `DATABASE_URL` и `ROBIS_ADMIN_CODE`. Для существующего сервера не включайте `ROBIS_INIT_EMPTY`. Диск бесплатного сервера временный. После миграции данные загружаются из PostgreSQL.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/tatogart/RoBi19)
-
-1. **Создайте токен GitHub**, чтобы аккаунты не пропадали при перезапуске: [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new) → *Repository access: Only select repositories* → `RoBi19` → *Permissions → Contents: Read and write* → **Generate token**. Скопируйте его.
-2. Нажмите **Deploy to Render** выше и войдите через GitHub.
-3. Заполните `ROBIS_ADMIN_CODE` (ваш секретный код админа) и `ROBIS_BACKUP_TOKEN` (токен из шага 1).
-4. Нажмите **Deploy Blueprint** и подождите 2–3 минуты. Появится ссылка вида `https://robis-xxxx.onrender.com`.
-
-Что важно знать:
-- Бесплатный сервер **засыпает через 15 минут** без игроков. Первое открытие после этого грузится около минуты. Платные тарифы Render не засыпают.
-- Зашифрованная копия лежит в ветке `robis-data` и обновляется раз в минуту, пока что-то меняется. Ключ шифрования — ваш код админа (или `ROBIS_BACKUP_KEY`). Если поменяете код, укажите старый в `ROBIS_BACKUP_KEY`, иначе старые данные не прочитаются.
-- Каждый push в `main` автоматически обновляет сервер.
 
 ## Скриншоты
 
@@ -439,6 +429,7 @@ robis/
 | Переменная | По умолчанию | Описание |
 |---|---|---|
 | `PORT` | `3000` | HTTP-порт |
+| `DATABASE_URL` | — | PostgreSQL, обязательно для Render |
 | `ROBIS_DATA` | `./data` | Папка для `db.json`, файлов мест и миниатюр |
 | `ROBIS_LOG_SCRIPTS` | не задана | `1` — дублировать вывод игр в консоль сервера |
 | `ROBIS_ADMIN_CODE` | не задан | Секретный код админа (⚙ → Enter Admin Code). Если задан, первый аккаунт больше не становится админом автоматически |

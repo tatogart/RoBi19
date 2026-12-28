@@ -31,11 +31,12 @@ export function backupConfig(env = process.env) {
 function listDir(dir) { return fs.existsSync(dir) ? fs.readdirSync(dir) : []; }
 
 export function pack(dataDir, key) {
-  const snap = { db: null, places: {}, thumbs: {} };
+  const snap = { db: null, places: {}, thumbs: {}, appeals: {} };
   const dbFile = path.join(dataDir, 'db.json');
   if (fs.existsSync(dbFile)) snap.db = fs.readFileSync(dbFile, 'utf8');
   for (const f of listDir(path.join(dataDir, 'places'))) snap.places[f] = fs.readFileSync(path.join(dataDir, 'places', f), 'utf8');
   for (const f of listDir(path.join(dataDir, 'thumbs'))) snap.thumbs[f] = fs.readFileSync(path.join(dataDir, 'thumbs', f)).toString('base64');
+  for (const f of listDir(path.join(dataDir, 'appeals'))) snap.appeals[f] = fs.readFileSync(path.join(dataDir, 'appeals', f)).toString('base64');
   const plain = zlib.gzipSync(JSON.stringify(snap));
   const iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv('aes-256-gcm', key, iv);
@@ -53,6 +54,8 @@ export function unpack(buf, dataDir, key) {
   const safe = (f) => path.basename(f);
   fs.mkdirSync(path.join(dataDir, 'places'), { recursive: true });
   fs.mkdirSync(path.join(dataDir, 'thumbs'), { recursive: true });
+  fs.mkdirSync(path.join(dataDir, 'appeals'), { recursive: true });
+  for (const [f, v] of Object.entries(snap.appeals || {})) fs.writeFileSync(path.join(dataDir, 'appeals', safe(f)), Buffer.from(v, 'base64'));
   if (snap.db) fs.writeFileSync(path.join(dataDir, 'db.json'), snap.db);
   for (const [f, v] of Object.entries(snap.places || {})) fs.writeFileSync(path.join(dataDir, 'places', safe(f)), v);
   for (const [f, v] of Object.entries(snap.thumbs || {})) fs.writeFileSync(path.join(dataDir, 'thumbs', safe(f)), Buffer.from(v, 'base64'));
@@ -78,7 +81,7 @@ async function gh(cfg, method, url, body, accept = 'application/vnd.github+json'
 // Downloads the backup into dataDir. Returns true if one was restored.
 export async function restore(cfg, dataDir) {
   const res = await gh(cfg, 'GET', `/contents/${FILE}?ref=${encodeURIComponent(cfg.branch)}`, null, 'application/vnd.github.raw');
-  if (res.status === 404) { console.log(`[backup] no backup on ${cfg.repo}@${cfg.branch} yet, starting fresh`); return false; }
+  if (res.status === 404) { console.log(`[backup] no backup on ${cfg.repo}@${cfg.branch} yet`); return false; }
   unpack(Buffer.from(await res.arrayBuffer()), dataDir, cfg.key);
   console.log(`[backup] restored from ${cfg.repo}@${cfg.branch}`);
   return true;

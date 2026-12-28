@@ -1,38 +1,13 @@
-// Robis is closing: every event ends, every page and every game shows when
-// the site closes, and everybody can download their data before that.
-//   GET  /me/export               my data (a .json file): account, items,
-//                                 friends, messages, transactions, my games with their places
-//   GET  /admin/export            a full backup (admins): the database and every place
-//   GET/POST /admin/closing       { on, days | at, message, endEvents }
-const CLOSE_AT = Date.UTC(2026, 9, 30, 20, 59); // October 30, 23:59 Moscow time
-
-export function installClosing(api, { db, manager, requireUser, requireAdmin, bad, hooks }) {
+// Keep data exports and compatibility endpoints for older clients.
+export function installClosing(api, { db, requireUser, requireAdmin, hooks }) {
   const D = db.data;
-  if (!D.settings) D.settings = {};
-  const S = D.settings.closing || (D.settings.closing = { on: false, at: CLOSE_AT, message: '' });
-  const testing = !!process.env.NODE_TEST_CONTEXT;
-
-  // every event ends: The Hunt, Halloween, Robis Awards, sales, Admin Abuse, boosts, decorations
-  const endEvents = () => {
-    const now = Date.now();
-    if (D.halloween) D.halloween.on = false;
-    if (manager && manager.hunt && manager.hunt.endNow) manager.hunt.endNow('Robis is closing');
-    if (hooks.awardsEnd) hooks.awardsEnd();
-    for (const s of D.sales || []) if (s.ends > now) { s.ends = now; if (s.starts > now) s.starts = now; }
-    const F = D.fun || {};
-    if (F.abuse) F.abuse.ends = now; // its timer ends it in the games
-    if (F.spin) F.spin.boost = null;
-    if (F.decor) F.decor = { name: 'none', until: 0 };
-    if (D.settings.progress) D.settings.progress.boost = null;
-    S.eventsEnded = now;
+  if (D.settings?.closing?.on) {
+    D.settings.closing.on = false;
     db.save();
-  };
-  // it starts once by itself (not in the tests)
-  if (!S.started && !testing) { S.started = true; S.on = true; S.at = S.at || CLOSE_AT; endEvents(); }
-
-  const info = () => (S.on ? { at: S.at, message: S.message || '' } : null);
-  if (manager) manager.closing = info;
-  hooks.closingInfo = info;
+  }
+  const disabled = (req, res) => res.json({ on: false, info: null });
+  api.get('/admin/closing', requireAdmin, disabled);
+  api.post('/admin/closing', requireAdmin, disabled);
 
   // ---------------------------------------------------------------- my data
   const file = (res, name, data) => {
@@ -90,16 +65,4 @@ export function installClosing(api, { db, manager, requireUser, requireAdmin, ba
     file(res, `robis-backup-${new Date().toISOString().slice(0, 10)}.json`, { exported: new Date().toISOString(), data, places });
   });
 
-  // ---------------------------------------------------------------- admin
-  api.get('/admin/closing', requireAdmin, (req, res) => res.json({ ...S, info: info() }));
-  api.post('/admin/closing', requireAdmin, (req, res) => {
-    const b = req.body || {};
-    if (b.on !== undefined) S.on = !!b.on;
-    if (b.days !== undefined && +b.days > 0) S.at = Date.now() + Math.min(365, +b.days) * 86400e3;
-    if (b.at !== undefined && +b.at > 0) S.at = +b.at;
-    if (b.message !== undefined) S.message = String(b.message).trim().slice(0, 500);
-    if (b.endEvents) endEvents();
-    db.save();
-    res.json({ ...S, info: info() });
-  });
 }

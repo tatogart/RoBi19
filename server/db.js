@@ -28,12 +28,23 @@ export class Database {
     fs.mkdirSync(path.join(dir, 'places'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'thumbs'), { recursive: true });
     this.data = EMPTY();
-    if (fs.existsSync(this.file)) {
-      try {
-        this.data = Object.assign(EMPTY(), JSON.parse(fs.readFileSync(this.file, 'utf8')));
-      } catch (e) {
-        console.error('[db] could not read database, starting fresh:', e.message);
+    this.fresh = !fs.existsSync(this.file);
+    if (!this.fresh) {
+      const data = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      // Early JSON versions omitted unused collections.
+      for (const field of ['users', 'games', 'items', 'sessions', 'inventory']) {
+        if (field !== 'users' && data?.[field] === undefined) continue;
+        if (!data?.[field] || typeof data[field] !== 'object' || Array.isArray(data[field])) {
+          throw new Error('Invalid Robis database');
+        }
       }
+      for (const kind of ['user', 'game', 'item']) {
+        const next = data.meta?.nextIds?.[kind];
+        if (!Number.isSafeInteger(next) || next < 1 || Object.keys(data[kind + 's'] || {}).some(id => +id >= next)) {
+          throw new Error('Invalid Robis ID counters');
+        }
+      }
+      this.data = { ...EMPTY(), ...data };
     }
     this._timer = null;
   }

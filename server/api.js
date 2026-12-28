@@ -220,7 +220,7 @@ export function createApi(db, manager, opts = {}) {
 
   // The free Robits packs and self-service Builders Club are gone: take back
   // what players gave themselves (runs once per database).
-  if (!D.meta.freeDonateRevoked) {
+  if (!db.preserveLegacy && !D.meta.freeDonateRevoked) {
     D.meta.freeDonateRevoked = true;
     const now = Date.now();
     for (const u of Object.values(D.users)) {
@@ -1369,7 +1369,7 @@ export function createApi(db, manager, opts = {}) {
   // Once: the items players uploaded before there was an upload fee pay it
   // now. Oldest first, while the owner's Robits last; the ones they can't
   // pay for are deleted.
-  if (!D.meta.uploadFeesBackfilled) {
+  if (!db.preserveLegacy && !D.meta.uploadFeesBackfilled) {
     D.meta.uploadFeesBackfilled = true;
     const owed = {};
     for (const it of Object.values(D.items)) {

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocketServer } from 'ws';
+import { openPostgres } from './postgres.js';
 import { Database } from './db.js';
 import { userFromRequest, clientInfo, newDeviceCookie, bannedClient } from './auth.js';
 import { createApi } from './api.js';
@@ -35,14 +36,13 @@ function buildVersion() {
   } catch { return ''; }
 }
 
-export function createServer({ dataDir = process.env.ROBIS_DATA || path.join(ROOT, 'data'), quiet = false, adminCode } = {}) {
-  const db = new Database(dataDir);
+export function createServer({ dataDir = process.env.ROBIS_DATA || path.join(ROOT, 'data'), quiet = false, adminCode, db = new Database(dataDir) } = {}) {
   // A logged-in account on a banned device or IP counts as logged out (admins excepted).
   const currentUser = (req, info) => {
     const u = userFromRequest(db, req);
     return u && !u.isAdmin && bannedClient(db, info) ? null : u;
   };
-  if (db.isEmpty) seed(db);
+  if (db.fresh) seed(db);
   const manager = new GameManager(db);
   const app = express();
   app.disable('x-powered-by');
@@ -66,6 +66,18 @@ export function createServer({ dataDir = process.env.ROBIS_DATA || path.join(ROO
   // code set (public servers) the first account is no longer made admin.
   const code = adminCode ?? process.env.ROBIS_ADMIN_CODE;
   const adminCodeHash = code ? crypto.createHash('sha256').update(code.trim().toUpperCase()).digest('hex') : '';
+  if (db.sync) app.use('/api', (req, res, next) => {
+    const json = res.json.bind(res);
+    res.json = value => {
+      db.sync().then(() => json(value), () => {
+        res.removeHeader('Set-Cookie');
+        res.status(503);
+        json({ error: 'Storage unavailable' });
+      });
+      return res;
+    };
+    next();
+  });
   app.use('/api', createApi(db, manager, { adminCodeHash, firstUserIsAdmin: !adminCodeHash, version: buildVersion() }));
   const staticOpts = { maxAge: 0 };
   app.use('/vendor/three', express.static(path.join(ROOT, 'node_modules/three'), staticOpts));
@@ -79,15 +91,17 @@ export function createServer({ dataDir = process.env.ROBIS_DATA || path.join(ROO
 
   wss.on('connection', (ws, req) => handleConnection(ws, currentUser(req, clientInfo(req)), { db, manager }));
 
-  const close = () => new Promise((resolve) => {
+  const close = async () => {
     manager.shutdown();
-    db.flush();
     // players still connected don't hold the shutdown up
     for (const c of wss.clients) c.terminate();
     wss.close();
-    server.close(() => resolve());
+    const stopped = new Promise(resolve => server.close(resolve));
     if (server.closeAllConnections) server.closeAllConnections();
-  });
+    await stopped;
+    if (db.close) await db.close();
+    else db.flush();
+  };
   if (!quiet) server.on('listening', () => {
     const a = server.address();
     console.log(`\n  ROBIS is running!  →  http://localhost:${a.port}`);
@@ -101,14 +115,39 @@ export function createServer({ dataDir = process.env.ROBIS_DATA || path.join(ROO
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const dataDir = process.env.ROBIS_DATA || path.join(ROOT, 'data');
-  const backup = backupConfig();
-  if (backup) {
-    try { await restore(backup, dataDir); } catch (e) { console.error('[backup] restore failed:', e.message); process.exit(1); }
-  }
-  const { server, db, close } = createServer({ dataDir });
-  const backups = backup ? startBackups(backup, db) : null;
-  server.listen(+process.env.PORT || 3000);
-  const stop = async () => { await close(); if (backups) await backups.flush(); process.exit(0); };
-  process.on('SIGINT', stop);
-  process.on('SIGTERM', stop);
+  const fatal = () => {
+    console.error('[robis] Storage unavailable or out of date. Check DATABASE_URL, migration source and active writers.');
+    process.exit(1);
+  };
+  try {
+    const backup = backupConfig();
+    const url = process.env.DATABASE_URL?.trim();
+    if (!url && (process.env.RENDER || process.env.DATABASE_URL !== undefined)) fatal();
+    let db;
+    if (url) {
+      db = await openPostgres(url, dataDir, {
+        backup, allowFresh: process.env.ROBIS_INIT_EMPTY === '1' && !process.env.ROBIS_BACKUP_TOKEN,
+        onFailure: () => setImmediate(fatal),
+      });
+    } else {
+      if (backup && !fs.existsSync(path.join(dataDir, 'db.json'))) await restore(backup, dataDir);
+      db = new Database(dataDir);
+    }
+    const { server, close } = createServer({ db });
+    await db.sync?.();
+    const backups = !url && backup ? startBackups(backup, db) : null;
+    server.listen(+process.env.PORT || 3000);
+    let stopping = false;
+    const stop = async () => {
+      if (stopping) return;
+      stopping = true;
+      try {
+        await close();
+        await backups?.flush();
+        process.exit(0);
+      } catch { fatal(); }
+    };
+    process.on('SIGINT', stop);
+    process.on('SIGTERM', stop);
+  } catch { fatal(); }
 }
