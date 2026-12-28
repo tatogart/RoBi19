@@ -238,7 +238,7 @@ export function installHunt(api, { db, manager, requireUser, requireAdmin, bad, 
   // IGA 26 reset (once): bots had done hundreds of quests, opened the team goal
   // and won prizes. Every IGA 26 prize is taken back from everyone and the
   // event starts over, now only for players (and a bigger team goal).
-  if (H.current === 'prep_github' && !H.igaReset1) {
+  if (!db.preserveLegacy && H.current === 'prep_github' && !H.igaReset1) {
     H.igaReset1 = true;
     const ids = new Set(Object.keys(allPrizes()).map((k) => H.rewards[k]).filter(Boolean));
     let taken = 0;

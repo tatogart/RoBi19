@@ -268,19 +268,9 @@ Tell the phone/PC app where the server is, and everyone who opens **https://tato
 
 ### Option 2: free server on Render
 
-Free, but it falls asleep without players and wipes its disk on restarts (the server keeps an encrypted backup on GitHub to survive that).
+Back up the complete data directory before deploying. Follow the [Supabase migration guide](docs/supabase.md). Set `DATABASE_URL` and `ROBIS_ADMIN_CODE` as Render secrets. Leave `ROBIS_INIT_EMPTY` unset for existing servers. Render Free has ephemeral storage. PostgreSQL holds the durable copy after migration.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/tatogart/RoBi19)
-
-1. **Make a GitHub token** so accounts survive restarts: [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new) → *Repository access: Only select repositories* → `RoBi19` → *Permissions → Contents: Read and write* → **Generate token**. Copy it.
-2. Tap **Deploy to Render** above and sign in with GitHub.
-3. Fill in `ROBIS_ADMIN_CODE` (your secret admin code) and `ROBIS_BACKUP_TOKEN` (the token from step 1).
-4. Tap **Deploy Blueprint** and wait 2–3 minutes. You get a link like `https://robis-xxxx.onrender.com`.
-
-Good to know:
-- The free server **falls asleep after 15 minutes** without players. The first visit after that takes about a minute to load. Paid Render plans don't sleep.
-- The encrypted backup lives on the `robis-data` branch, updated every minute while something changes. The encryption key is your admin code (or `ROBIS_BACKUP_KEY`). If you change the code, set `ROBIS_BACKUP_KEY` to the old code, or the old data can't be read.
-- Every push to `main` redeploys the server automatically.
 
 ## Screenshots
 
@@ -439,6 +429,7 @@ All endpoints live under `/api` and use JSON. Authentication goes through the `r
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `3000` | HTTP port |
+| `DATABASE_URL` | — | PostgreSQL connection URL, required on Render |
 | `ROBIS_DATA` | `./data` | Folder for `db.json`, place files and thumbnails |
 | `ROBIS_LOG_SCRIPTS` | unset | Set it to `1` to also print game output in the server console |
 | `ROBIS_ADMIN_CODE` | unset | Secret admin code (⚙ → Enter Admin Code). When set, the first account is no longer made admin automatically |

@@ -1,9 +1,13 @@
+import { LANG } from '../../i18n.js';
 import { initPage } from '../layout.js';
 import { el } from '../ui.js';
 
 await initPage({ active: 'blog', requireAuth: false });
 const app = document.getElementById('app');
 const POSTS = [
+  LANG === 'ru'
+    ? ['Robis Revival', 'Robis возвращается!', 'Снова собирайте друзей в любимых мирах и создавайте новые в Robis Studio. Спасибо всем, кто оставил сообщения на Стене благодарностей. Мы продолжаем работу!']
+    : ['Robis Revival', 'Robis is back!', 'Bring your friends back to your favorite worlds or build a new one in Robis Studio. Thank you to everyone who left a note on the Wall of Thanks. We’re here to stay!'],
   ['January 2020', 'The Hunt: Another Dimension', 'Part 2 of The Hunt is here! A rift to another dimension has opened above Robis. Jump through the wormholes, follow your shard scanner to the dimension shard hidden in every game, and win 10 space prizes: the Astronaut Helmet, Zib the Alien, the Mini UFO, the Dimension Saber and the Crown of the Cosmos. The hub floats in space with low gravity, launch pads, a rocket to the moon base, meteor showers and 6 star fragments to find. Find shards together with everyone to open the Rift!'],
   ['January 2020', 'Robis is on VK!', 'Join our VK group for news and giveaways - the link is in the menu and at the bottom of every page.'],
   ['January 2020', 'Places: games with more worlds', 'A game can now have more places, like in DOORS: the lobby and the hotel. Make them in Studio (Places button) and send players between them with TeleportService.'],

@@ -192,7 +192,7 @@ export function addSeedGames(db) {
   })), ...MORE_GAMES.map((g) => ({ ...g, copyable: true, age: 3 })), ...TEAM_GAMES.map((g) => ({ ...g, copyable: true, age: 1 })), ...NOSTALGIA_GAMES.map((g) => ({ ...g, copyable: true, age: 0 })), ...NEW_GAMES.map((g) => ({ ...g, copyable: true, age: 0 })), ...CLASSIC_GAMES.map((g) => ({ ...g, copyable: true, age: 0 })), ...HIDE_GAMES.map((g) => ({ ...g, copyable: true, age: 0 })), ...PIGGY_GAMES.map((g) => ({ ...g, copyable: true, age: 0 })), ...MORE_CLASSICS.map((g) => ({ ...g, copyable: true, age: 0 }))];
   // Showcase games that were taken out of Robis (Kart Racing).
   for (const g of Object.values(D.games)) {
-    if (!REMOVED_SEEDS.includes(g.seedKey)) continue;
+    if (db.preserveLegacy || !REMOVED_SEEDS.includes(g.seedKey)) continue;
     delete D.games[g.id];
     for (const p of Object.values(D.places || {})) if (p.gameId === g.id) delete D.places[p.id];
   }
@@ -203,7 +203,7 @@ export function addSeedGames(db) {
       // Update the showcase game to the newest version, unless someone edited it in Studio.
       existing.seedKey = sg.key;
       const current = db.readPlace(existing.id);
-      if (current && (!existing.seedHash || placeHash(current) === existing.seedHash)) {
+      if (!db.preserveLegacy && current && (!existing.seedHash || placeHash(current) === existing.seedHash)) {
         const fresh = sg.build();
         const h = placeHash(fresh);
         if (h !== placeHash(current)) {
